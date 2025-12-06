@@ -33,16 +33,43 @@ class CamieTaggerInterrogator(AbsInterrogator):
         self.model = None
 
     def download(self) -> tuple[str, str]:
-        print(f"Loading {self.name} model file from {self.repo_id}", file=sys.stderr)
+        print(f"--- Loading {self.name} model file from {self.repo_id}", file=sys.stderr)
+        
+        proxies = {"http": "http://127.0.0.1:7899", "https": "http://127.0.0.1:7899"}
+        
+        import requests.exceptions
+        import time
 
-        model_path = hf_hub_download(
-            repo_id=self.repo_id,
-            filename=self.model_path
-        )
-        tags_path = hf_hub_download(
-            repo_id=self.repo_id,
-            filename=self.tags_path,
-        )
+        def safe_download(filename: str, retries: int = 3) -> str:
+            # 先尝试从本地缓存中读取，不发起网络请求
+            try:
+                return hf_hub_download(
+                    repo_id=self.repo_id,
+                    filename=filename,
+                    proxies=proxies,
+                    local_files_only=True
+                )
+            except Exception as local_err:
+                print(f"Local file for {filename} not found, attempting online download: {local_err}", file=sys.stderr)
+            
+            # 本地缓存中不存在则开始在线下载
+            for attempt in range(1, retries + 1):
+                try:
+                    return hf_hub_download(
+                        repo_id=self.repo_id,
+                        filename=filename,
+                        proxies=proxies,
+                        local_files_only=False
+                    )
+                except requests.exceptions.ChunkedEncodingError as e:
+                    print(f"Error downloading {filename} (attempt {attempt}/{retries}): {e}", file=sys.stderr)
+                    if attempt == retries:
+                        raise
+                    time.sleep(2)
+        
+        model_path = safe_download(self.model_path)
+        tags_path = safe_download(self.tags_path)
+        
         return model_path, tags_path
 
     def load(self) -> None:

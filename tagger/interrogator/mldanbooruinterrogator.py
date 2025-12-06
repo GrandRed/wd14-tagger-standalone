@@ -26,7 +26,7 @@ class MLDanbooruInterrogator(AbsInterrogator):
         self.model = None
 
     def download(self) -> tuple[str, str]:
-        print(f"Loading {self.name} model file from {self.repo_id}", file=sys.stderr)
+        print(f"MLDanbooruInterrogator Loading {self.name} model file from {self.repo_id}", file=sys.stderr)
 
         model_path = hf_hub_download(
             repo_id=self.repo_id,

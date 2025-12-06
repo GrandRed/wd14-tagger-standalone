@@ -29,12 +29,30 @@ class WaifuDiffusionInterrogator(AbsInterrogator):
         self.kwargs = kwargs
 
     def download(self) -> Tuple[os.PathLike, os.PathLike]:
-        print(f"Loading {self.name} model file from {self.kwargs['repo_id']}", file=sys.stderr)
+        print(f"WaifuDiffusionInterrogator Loading {self.name} model file from {self.kwargs['repo_id']}", file=sys.stderr)
 
-        model_path = Path(hf_hub_download(
-            **self.kwargs, filename=self.model_path))
-        tags_path = Path(hf_hub_download(
-            **self.kwargs, filename=self.tags_path))
+        proxies = {"http": "http://127.0.0.1:7899", "https": "http://127.0.0.1:7899"}
+
+        def safe_download(filename: str) -> Path:
+            try:
+                # 尝试从本地缓存读取
+                return Path(hf_hub_download(
+                    **self.kwargs,
+                    filename=filename,
+                    local_files_only=True
+                ))
+            except Exception as local_err:
+                print(f"Local file for {filename} not found, attempting online download: {local_err}", file=sys.stderr)
+                # 如果本地缓存不存在，则通过代理下载
+                return Path(hf_hub_download(
+                    **self.kwargs,
+                    filename=filename,
+                    proxies=proxies,
+                    local_files_only=False
+                ))
+
+        model_path = safe_download(self.model_path)
+        tags_path = safe_download(self.tags_path)
         return model_path, tags_path
 
     def load(self) -> None:
